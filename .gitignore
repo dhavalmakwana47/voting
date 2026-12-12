@@ -22,3 +22,5 @@ yarn-error.log
 /storage/framework/views/
 /storage/framework/cache/data/
 public/uploads/
+/storage/framework
+/storage/logs/

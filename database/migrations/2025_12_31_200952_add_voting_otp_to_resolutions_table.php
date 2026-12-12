@@ -12,7 +12,7 @@ return new class extends Migration
     public function up(): void
     {
         Schema::table('resolutions', function (Blueprint $table) {
-            $table->boolean('voting_otp')->default(false)->after('comment_mode');
+            $table->boolean('voting_otp')->default(false);
         });
     }
 
