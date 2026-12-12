@@ -40,17 +40,30 @@ class VotingReportController extends Controller
             } else {
                 $data = Resolution::query()->orderBy('id', 'desc');
             }
+            $activeDownloads = ReportDownload::where('user_id', $authUser->id)
+                ->whereIn('status', ['queued', 'processing'])
+                ->get()
+                ->groupBy(function($item) {
+                    return $item->resolution_id . '_' . $item->report_type;
+                });
+
             return DataTables::of($data)
                 ->addIndexColumn()
-                ->addColumn('download', function ($row) {
-                    $btn = '<button type="button" class="btn btn-primary btn-sm request-download-btn" data-id="' . $row->id . '" data-format="excel"><i class="fas fa-file-excel mr-1"></i>Excel</button>';
+                ->addColumn('download', function ($row) use ($activeDownloads) {
+                    $key = $row->id . '_excel';
+                    $disabled = isset($activeDownloads[$key]) ? ' disabled' : '';
+                    $text = isset($activeDownloads[$key]) ? '<i class="fas fa-spinner fa-spin mr-1"></i>Wait' : '<i class="fas fa-file-excel mr-1"></i>Excel';
+                    $btn = '<button type="button" class="btn btn-primary btn-sm request-download-btn"' . $disabled . ' data-id="' . $row->id . '" data-format="excel">' . $text . '</button>';
                     return $btn;
                 })
-                ->addColumn('new_report', function ($row) {
+                ->addColumn('new_report', function ($row) use ($activeDownloads) {
                     if ($row->evsn_type == '2') {
                         $btn = '';
                     } else {
-                        $btn = '<button type="button" class="btn btn-success btn-sm request-download-btn" data-id="' . $row->id . '" data-format="new_report"><i class="fas fa-file-pdf mr-1"></i>PDF</button>';
+                        $key = $row->id . '_new_report';
+                        $disabled = isset($activeDownloads[$key]) ? ' disabled' : '';
+                        $text = isset($activeDownloads[$key]) ? '<i class="fas fa-spinner fa-spin mr-1"></i>Wait' : '<i class="fas fa-file-pdf mr-1"></i>PDF';
+                        $btn = '<button type="button" class="btn btn-success btn-sm request-download-btn"' . $disabled . ' data-id="' . $row->id . '" data-format="new_report">' . $text . '</button>';
                     }
                     return $btn;
                 })
@@ -63,12 +76,18 @@ class VotingReportController extends Controller
                     }
                     return $btn;
                 })
-                ->addColumn('pdf', function ($row) {
-                    $btn = '<button type="button" class="btn btn-success btn-sm request-download-btn" data-id="' . $row->id . '" data-format="pdf"><i class="fas fa-file-pdf mr-1"></i>PDF</button>';
+                ->addColumn('pdf', function ($row) use ($activeDownloads) {
+                    $key = $row->id . '_pdf';
+                    $disabled = isset($activeDownloads[$key]) ? ' disabled' : '';
+                    $text = isset($activeDownloads[$key]) ? '<i class="fas fa-spinner fa-spin mr-1"></i>Wait' : '<i class="fas fa-file-pdf mr-1"></i>PDF';
+                    $btn = '<button type="button" class="btn btn-success btn-sm request-download-btn"' . $disabled . ' data-id="' . $row->id . '" data-format="pdf">' . $text . '</button>';
                     return $btn;
                 })
-                ->addColumn('reportpdf', function ($row) {
-                    $btn = '<button type="button" class="btn btn-success btn-sm request-download-btn" data-id="' . $row->id . '" data-format="reportpdf"><i class="fas fa-percent mr-1"></i>Report</button>';
+                ->addColumn('reportpdf', function ($row) use ($activeDownloads) {
+                    $key = $row->id . '_reportpdf';
+                    $disabled = isset($activeDownloads[$key]) ? ' disabled' : '';
+                    $text = isset($activeDownloads[$key]) ? '<i class="fas fa-spinner fa-spin mr-1"></i>Wait' : '<i class="fas fa-percent mr-1"></i>Report';
+                    $btn = '<button type="button" class="btn btn-success btn-sm request-download-btn"' . $disabled . ' data-id="' . $row->id . '" data-format="reportpdf">' . $text . '</button>';
                     return $btn;
                 })
                 ->addColumn('start_date', function ($row) {
@@ -543,6 +562,11 @@ class VotingReportController extends Controller
 
         $data['resolution'] = $resolution;
         $data['is_pdf'] = false;
+        $data['is_downloading'] = ReportDownload::where('user_id', $authUser->id)
+            ->where('resolution_id', $id)
+            ->where('report_type', 'new_report')
+            ->whereIn('status', ['queued', 'processing'])
+            ->exists();
         $imagePath = public_path('homepage/assets/img/logo.png');
         $imageData = base64_encode(file_get_contents($imagePath));
         $imageMimeType = mime_content_type($imagePath);
@@ -596,6 +620,19 @@ class VotingReportController extends Controller
 
         if (!$resolution) {
             return response()->json(['error' => 'Voting report not found or unauthorized.'], 403);
+        }
+
+        // Prevent duplicate active downloads of the same format
+        $activeRequest = ReportDownload::where('user_id', $authUser->id)
+            ->where('resolution_id', $id)
+            ->where('report_type', $format)
+            ->whereIn('status', ['queued', 'processing'])
+            ->exists();
+
+        if ($activeRequest) {
+            return response()->json([
+                'error' => 'A download request for this report type is already in progress. Please check the Downloads section.'
+            ], 400);
         }
 
         // Format filename: replace spaces/special chars with underscores

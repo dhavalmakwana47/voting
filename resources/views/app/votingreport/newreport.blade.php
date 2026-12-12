@@ -113,6 +113,18 @@
             border: 1px solid #ddd;
             border-radius: 8px;
             background-color: #f9f9f9;
+            overflow-wrap: break-word;
+            word-wrap: break-word;
+            word-break: break-word;
+        }
+
+        .desc-wrap {
+            width: 100%;
+            border: none;
+            margin: 10px 0;
+            word-wrap: break-word;
+            overflow-wrap: break-word;
+            word-break: break-word;
         }
 
         table {
@@ -169,6 +181,29 @@
             break-inside: avoid;
         }
     </style>
+
+    @if(isset($is_pdf) && $is_pdf)
+        <!-- PDF specific overrides to prevent container page break bugs and empty white space -->
+        <style>
+            @page {
+                margin: 10mm 12mm;
+            }
+            .content {
+                border: none !important;
+                background-color: transparent !important;
+                padding: 0 !important;
+                margin: 0 !important;
+                border-radius: 0 !important;
+                box-shadow: none !important;
+            }
+            .header {
+                border: 1px solid #ddd !important;
+                background-color: #f4f4f4 !important;
+                padding: 10px !important;
+                margin-bottom: 15px !important;
+            }
+        </style>
+    @endif
 </head>
 
 <body>
@@ -182,8 +217,12 @@
                 <a href="{{ route('votingreport.index') }}" class="btn btn-outline-light action-btn mr-2">
                     <i class="fas fa-arrow-left mr-1"></i> Back to List
                 </a>
-                <button id="download-report-btn" class="btn btn-info action-btn text-white">
-                    <i class="fas fa-cloud-download-alt mr-1"></i> Download PDF
+                <button id="download-report-btn" class="btn btn-info action-btn text-white" {{ isset($is_downloading) && $is_downloading ? 'disabled' : '' }}>
+                    @if(isset($is_downloading) && $is_downloading)
+                        <i class="fas fa-spinner fa-spin mr-1"></i> Queued...
+                    @else
+                        <i class="fas fa-cloud-download-alt mr-1"></i> Download PDF
+                    @endif
                 </button>
             </div>
         </div>
@@ -229,7 +268,43 @@
 
             <div class="content">
                 <h3>Voting Details {{ $loop->index + 1 }}</h3>
-                <p>{!! nl2br(e($resolutionDetail->description)) !!}</p>
+                @php
+                    // Dompdf cannot break non-Latin (Hindi/Devanagari) text with CSS.
+                    // Manually wrap text using multibyte-safe logic so <br> tags force line breaks.
+                    $descRaw = e($resolutionDetail->description);
+                    $descLines = [];
+                    foreach (explode("\n", $descRaw) as $paragraph) {
+                        $isHindi = preg_match('/[\x{0900}-\x{097F}]/u', $paragraph);
+                        if ($isHindi) {
+                            $wrapLength = 75;
+                            $words = explode(' ', $paragraph);
+                            $currentLine = '';
+                            foreach ($words as $word) {
+                                if ($currentLine === '') {
+                                    $currentLine = $word;
+                                } elseif (mb_strlen($currentLine . ' ' . $word) <= $wrapLength) {
+                                    $currentLine .= ' ' . $word;
+                                } else {
+                                    $descLines[] = $currentLine;
+                                    $currentLine = $word;
+                                }
+                                // Force-break overly long words that have no spaces
+                                while (mb_strlen($currentLine) > $wrapLength) {
+                                    $descLines[] = mb_substr($currentLine, 0, $wrapLength);
+                                    $currentLine = mb_substr($currentLine, $wrapLength);
+                                }
+                            }
+                            if ($currentLine !== '') {
+                                $descLines[] = $currentLine;
+                            }
+                        } else {
+                            // English paragraph: let it flow and wrap naturally via browser/PDF margins
+                            $descLines[] = $paragraph;
+                        }
+                    }
+                    $descText = nl2br(implode("\n", $descLines));
+                @endphp
+                <div class="desc-wrap">{!! $descText !!}</div>
                 <table class="report-table" cellspacing="0" cellpadding="0">
                     <thead>
                         <tr>
@@ -353,15 +428,15 @@
                         success: function(response) {
                             if (response.success) {
                                 toastr.success(response.message);
+                                btn.prop('disabled', true).html('<i class="fas fa-spinner fa-spin mr-1"></i> Queued...');
                             } else {
                                 toastr.error("Failed to request download.");
+                                btn.prop('disabled', false).html('<i class="fas fa-cloud-download-alt mr-1"></i> Download PDF');
                             }
                         },
                         error: function(xhr) {
                             var msg = xhr.responseJSON && xhr.responseJSON.error ? xhr.responseJSON.error : "Failed to queue download.";
                             toastr.error(msg);
-                        },
-                        complete: function() {
                             btn.prop('disabled', false).html('<i class="fas fa-cloud-download-alt mr-1"></i> Download PDF');
                         }
                     });

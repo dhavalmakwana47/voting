@@ -11,6 +11,7 @@ class Kernel extends ConsoleKernel
         // \App\Console\Commands\VotingCheck::class,
         \App\Console\Commands\sendFinalReportCron::class,
         \App\Console\Commands\sendMailApprovedCron::class,
+        \App\Console\Commands\CleanExpiredDownloads::class,
 
     ];
     /**
@@ -20,6 +21,7 @@ class Kernel extends ConsoleKernel
     {
         $schedule->command('app:send-mail-approved-cron')->everyMinute();
         $schedule->command('app:send-final-report-cron')->everyFiveMinutes();
+        $schedule->command('app:clean-expired-downloads')->daily();
     }
 
     /**

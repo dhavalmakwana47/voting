@@ -29,6 +29,9 @@
             border: 1px solid #dddddd;
             padding: 12px;
             text-align: left;
+            word-wrap: break-word;
+            overflow-wrap: break-word;
+            overflow: hidden;
         }
 
         th {
@@ -146,7 +149,33 @@
             @foreach ($detailsArr as $resolutionDetail)
             <tr>
                 <td>{{ $resolutionDetail['id'] }}</td>
-                <td>{!! nl2br(e($resolutionDetail['details'])) !!}</td>
+            @php
+                $pdfDescRaw = e($resolutionDetail['details']);
+                $pdfDescLines = [];
+                foreach (explode("\n", $pdfDescRaw) as $para) {
+                    $words = explode(' ', $para);
+                    $curLine = '';
+                    foreach ($words as $w) {
+                        if ($curLine === '') {
+                            $curLine = $w;
+                        } elseif (mb_strlen($curLine . ' ' . $w) <= 25) {
+                            $curLine .= ' ' . $w;
+                        } else {
+                            $pdfDescLines[] = $curLine;
+                            $curLine = $w;
+                        }
+                        while (mb_strlen($curLine) > 25) {
+                            $pdfDescLines[] = mb_substr($curLine, 0, 25);
+                            $curLine = mb_substr($curLine, 25);
+                        }
+                    }
+                    if ($curLine !== '') {
+                        $pdfDescLines[] = $curLine;
+                    }
+                }
+                $pdfDescText = nl2br(implode("\n", $pdfDescLines));
+            @endphp
+                <td style="max-width: 200px;">{!! $pdfDescText !!}</td>
                 <td>{{ $resolutionDetail['total_numbers_of_members'] }}</td>
                 <td>{{ $resolutionDetail['total_voting_of_share'] }}</td>
                 <td>{{ $resolutionDetail['total_percentage_share'] }}</td>

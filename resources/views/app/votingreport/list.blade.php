@@ -210,6 +210,9 @@
                     if (response.success) {
                         createMessage(response.message, "success");
                         refreshDownloadsCount();
+                        if (typeof table !== 'undefined' && table) {
+                            table.ajax.reload(null, false);
+                        }
                     } else {
                         createMessage("Failed to request report.", "error");
                     }
@@ -257,7 +260,7 @@
                 url: "{{ route('votingreport.get_downloads') }}",
                 type: "GET",
                 success: function(response) {
-                    if (response.success && response.downloads.length > 0) {
+                    if (response.success) {
                         var active = response.downloads.filter(d => {
                             var s = d.status.toLowerCase();
                             return s === 'queued' || s === 'processing';
@@ -272,9 +275,8 @@
             });
         }
 
-        // Initialize and keep count badge updated
+        // Initialize count badge on page load
         refreshDownloadsCount();
-        setInterval(refreshDownloadsCount, 12000); // 12 seconds badge update
 
         function loadDownloadsList(isInitial) {
             $.ajax({
