@@ -30,13 +30,18 @@ class OptionVoteController extends Controller
                 $isNewVote = false;
                 $resolution_choice_arr = $request->resolution_choice;
                 $commentArr = $request->instr_comment;
-                
+
+                // Guard: empty resolution_choice used to wipe all votes (e.g. disabled inputs on update).
+                if (!$resolution_choice_arr || !is_array($resolution_choice_arr)) {
+                    return redirect()->back()->with('error', 'No voting options were submitted. Please try again.');
+                }
+
                 // Get all resolution details for this resolution
                 $allResolutionDetails = ResolutionDetail::where('resolution_id', $member->resolution_id)->pluck('id')->toArray();
-                
+
                 // Get resolution details that are being voted on
-                $votedResolutionDetails = $resolution_choice_arr ? array_keys($resolution_choice_arr) : [];
-                
+                $votedResolutionDetails = array_keys($resolution_choice_arr);
+
                 // Delete votes for resolution details that are no longer being voted on
                 $toDeleteResolutionDetails = array_diff($allResolutionDetails, $votedResolutionDetails);
                 if (!empty($toDeleteResolutionDetails)) {
@@ -44,7 +49,7 @@ class OptionVoteController extends Controller
                         ->whereIn('resolution_details_id', $toDeleteResolutionDetails)
                         ->delete();
                 }
-                
+
                 if ($resolution_choice_arr) {
                     foreach ($resolution_choice_arr as $res_detail_id => $option_id) {
                     $resDetails = ResolutionDetail::find($res_detail_id);

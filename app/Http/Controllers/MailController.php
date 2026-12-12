@@ -77,7 +77,7 @@ class MailController extends Controller
                     $mailer = new \PHPMailer(true);
                     $mailer->IsSMTP();
                     $mailer->SMTPAuth = true;
-                    $mailer->SMTPSecure = "ssl";
+                    $mailer->SMTPSecure = "tls";
                     $mailer->isHTML(true);
                     $mailer->setFrom('info@indiaevoting.com', "E-Voting Service");
                     $mailer->Host = $sescon->HOSTNAME;
@@ -293,7 +293,7 @@ class MailController extends Controller
                     $mailer = new \PHPMailer(true);
                     $mailer->IsSMTP();
                     $mailer->SMTPAuth = true;
-                    $mailer->SMTPSecure = "ssl";
+                    $mailer->SMTPSecure = "tls";
                     $mailer->isHTML(true);
                     $mailer->setFrom('info@indiaevoting.com', "E-Voting Service");
                     $mailer->Host = $sescon->HOSTNAME;

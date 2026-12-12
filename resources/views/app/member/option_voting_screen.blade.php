@@ -268,7 +268,9 @@
                         $(this).next().next().hide();
                     }
                 } else {
-                    $(this).attr("disabled", true);
+                    // Use onclick lock instead of disabled — disabled inputs are omitted from POST
+                    // and caused all existing votes to be deleted on update submit.
+                    $(this).attr("onclick", "return false;");
                 }
             });
         @endif
@@ -307,6 +309,11 @@
                     });
                 } else {
                     // Direct submit without OTP
+                    // Re-enable locked inputs so checked values are included in POST
+                    $(".voting_input").each(function () {
+                        $(this).removeAttr("disabled");
+                        $(this).removeAttr("onclick");
+                    });
                     $(this).attr("disabled", true);
                     $("#voting_form").submit();
                 }

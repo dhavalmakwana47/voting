@@ -18,7 +18,7 @@ class VotingMemberList implements FromView, WithStrictNullComparison
     public function view(): View
     {
         $data = [];
-        $resolution = Resolution::find($this->id);
+        $resolution = Resolution::with(['company', 'resolution_details', 'user', 'members.res_vote', 'members.vote'])->find($this->id);
         $data['resolution'] = $resolution;
         if ($resolution->evsn_type != '2') {
         return view('app.votingreport.memberlist', $data);
